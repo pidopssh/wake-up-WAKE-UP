@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Psychosis Ritual</title>
+<style>
+body { margin:0; background:black; overflow:hidden; color:white; font-family:Arial; }
+#menu,#intro { position:absolute; width:100%; height:100%; display:flex; justify-content:center; align-items:center; flex-direction:column; }
+#menu { display:none; }
+canvas { display:block; }
+button { padding:10px; margin:5px; font-size:18px; }
+#creator { position:fixed; bottom:5px; right:10px; font-size:12px; opacity:0.5; }
+</style>
+</head>
+<body>
+
+<div id="intro">
+<h1>Nikita Ostashevskyi</h1>
+<p>(pidopssh)</p>
+<p>Молись...</p>
+</div>
+
+<div id="menu">
+<h1>THE PSYCHOSIS RITUAL</h1>
+<button onclick="startGame()">Играть</button>
+<button onclick="loadGame()">Продолжить</button>
+</div>
+
+<canvas id="game"></canvas>
+<div id="creator">Nikita Ostashevskyi (pidopssh)</div>
+
+<audio id="choir" loop autoplay>
+  <source src="https://cdn.pixabay.com/download/audio/2023/03/28/audio_8cb377e10f.mp3?filename=church-choir-14084.mp3" type="audio/mpeg">
+</audio>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+canvas.width = innerWidth;
+canvas.height = innerHeight;
+
+// ===== СОХРАНЕНИЕ =====
+let save = JSON.parse(localStorage.getItem("save")) || null;
+function saveGame(){
+  localStorage.setItem("save", JSON.stringify({player, hasBook, insanity, hearts}));
+}
+
+// ===== СОСТОЯНИЕ =====
+let player={x:1,y:7};
+let book={x:3,y:1};
+let altar={x:7,y:1};
+let hasBook=false;
+let insanity=0;
+let hearts=7;
+let keysFound = [];
+let floors = 7;
+
+// ===== ЭФФЕКТЫ =====
+let shake=0;
+let endingPhase = 0;
+let endingTimer = 0;
+let choiceMade = false;
+let acceptPills = false;
+
+// ===== ЗАСТАВКА =====
+setTimeout(()=>{
+  intro.style.display="none";
+  menu.style.display="flex";
+},3000);
+
+// ===== СТАРТ =====
+function startGame(){
+  menu.style.display="none";
+  canvas.style.display="block";
+  loop();
+}
+function loadGame(){
+  if(!save) return startGame();
+  player=save.player;
+  hasBook=save.hasBook;
+  insanity=save.insanity;
+  hearts=save.hearts;
+  startGame();
+}
+
+// ===== ЗВУК =====
+function whisper(){
+  let a=new AudioContext();
+  let o=a.createOscillator();
+  let g=a.createGain();
+  o.frequency.value=50+Math.random()*200;
+  g.gain.value=0.02;
+  o.connect(g); g.connect(a.destination);
+  o.start();
+  setTimeout(()=>o.stop(),300);
+}
+
+function subtitle(text){
+  const utter = new SpeechSynthesisUtterance(text);
+  speechSynthesis.speak(utter);
+}
+
+// ===== ДВИЖЕНИЕ =====
+window.addEventListener("keydown", e=>{
+  if(endingPhase>0 && endingPhase===2){
+    if(e.key==="1"){
+      acceptPills = true;
+      choiceMade = true;
+      endingPhase = 3;
+      endingTimer = 0;
+    }
+    if(e.key==="2"){
+      acceptPills = false;
+      choiceMade = true;
+      endingPhase = 6;
+      endingTimer = 0;
+    }
+    return;
+  }
+
+  if(e.key==="ArrowUp") player.y--;
+  if(e.key==="ArrowDown") player.y++;
+  if(e.key==="ArrowLeft") player.x--;
+  if(e.key==="ArrowRight") player.x++;
+
+  // книги и алтарь
+  if(player.x===book.x && player.y===book.y && !hasBook){
+    hasBook=true;
+    insanity+=20;
+    subtitle("Ты взял книгу АЛАХ");
+  }
+  if(player.x===altar.x && player.y===altar.y && hasBook){
+    endingPhase = 1;
+    endingTimer=0;
+  }
+
+  // ключи и двери
+  let keyPos = floors*2; // пример ключа
+  if(Math.random()<0.05 && !keysFound.includes(player.y)){
+    keysFound.push(player.y);
+    subtitle("Ты нашел ключ");
+  }
+
+  // шёпот
+  if(insanity>30 && Math.random()<0.3) whisper();
+
+  saveGame();
+});
+
+// ===== КОНЦОВКА =====
+function ending(){
+  endingPhase = 1;
+}
+
+function loop(){
+  // фон
+  ctx.fillStyle = insanity>60 ? "darkred" : "black";
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+
+  // тряска
+  if(insanity>40) shake = Math.random()*10;
+  ctx.setTransform(1,0,0,1,shake,shake);
+
+  // виньетка
+  let grad = ctx.createRadialGradient(
+    canvas.width/2,canvas.height/2,100,
+    canvas.width/2,canvas.height/2,canvas.width
+  );
+  grad.addColorStop(0,"transparent");
+  grad.addColorStop(1,"black");
+  ctx.fillStyle=grad;
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+
+  // объекты
+  ctx.fillStyle="lime";
+  ctx.fillRect(player.x*40,player.y*40,40,40);
+
+  if(!hasBook){
+    ctx.fillStyle="yellow";
+    ctx.fillRect(book.x*40,book.y*40,40,40);
+  }
+
+  ctx.fillStyle="purple";
+  ctx.fillRect(altar.x*40,altar.y*40,40,40);
+
+  // галлюцинации
+  if(insanity>50 && Math.random()<0.02){
+    ctx.fillStyle="red";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+  }
+
+  // сердце и монстр
+  if(Math.random()<0.01){
+    hearts--;
+    subtitle("Монстр атакует!");
+  }
+
+  // безумие
+  insanity += 0.01;
+
+  // ===== КОНЦОВКА =====
+  if(endingPhase>0){
+    endingTimer++;
+    ctx.fillStyle="black";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.fillStyle="white";
+    ctx.textAlign="center";
+    ctx.font="20px Arial";
+
+    if(endingPhase===1){
+      ctx.fillText("Монстр появился с таблетками...", canvas.width/2, canvas.height/2);
+      if(endingTimer>120){ endingPhase=2; endingTimer=0; }
+    } else if(endingPhase===2){
+      ctx.fillStyle="red";
+      ctx.fillRect(canvas.width/2-40, canvas.height/2-40, 80,80);
+      ctx.fillStyle="white";
+      ctx.fillText("Прими таблетки...", canvas.width/2, canvas.height/2+60);
+      ctx.fillText("1 — принять", canvas.width/2, canvas.height/2+100);
+      ctx.fillText("2 — отказаться", canvas.width/2, canvas.height/2+130);
+    } else if(endingPhase===3){
+      ctx.fillText("Ты чувствуешь покой...", canvas.width/2, canvas.height/2);
+      if(endingTimer>120){ endingPhase=4; endingTimer=0; }
+    } else if(endingPhase===4){
+      ctx.fillStyle="gray";
+      ctx.fillRect(0,0,canvas.width,canvas.height);
+      ctx.fillStyle="black";
+      ctx.fillText("...больница...", canvas.width/2, canvas.height/2);
+      if(endingTimer>120){ endingPhase=5; endingTimer=0; }
+    } else if(endingPhase===5){
+      ctx.fillStyle="white";
+      ctx.fillText("Ты проснулся", canvas.width/2, canvas.height/2);
+      if(endingTimer>200) location.reload();
+    } else if(endingPhase===6){
+      ctx.fillStyle="red";
+      ctx.fillText("НЕ НАДО", canvas.width/2, canvas.height/2);
+      if(endingTimer>100){ endingPhase=7; endingTimer=0; }
+    } else if(endingPhase===7){
+      for(let i=0;i<50;i++){
+        ctx.fillRect(Math.random()*canvas.width,Math.random()*canvas.height,5,5);
+      }
+      ctx.fillStyle="white";
+      ctx.fillText("ЭТО НЕ РЕАЛЬНО", canvas.width/2, canvas.height/2);
+      if(endingTimer>150){ endingPhase=8; endingTimer=0; }
+    } else if(endingPhase===8){
+      ctx.fillStyle="black";
+      ctx.fillRect(0,0,canvas.width,canvas.height);
+      ctx.fillStyle="red";
+      ctx.fillText("ОН ВСЁ ЕЩЁ ЗДЕСЬ", canvas.width/2, canvas.height/2);
+      if(endingTimer>200) location.reload();
+    }
+
+    requestAnimationFrame(loop);
+    return;
+  }
+
+  ctx.setTransform(1,0,0,1,0,0);
+  requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
